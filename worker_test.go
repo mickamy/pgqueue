@@ -74,17 +74,17 @@ func TestDequeueOne(t *testing.T) {
 			queryRowFn: func(_ context.Context, _ string, _ ...any) pgx.Row {
 				return &stubRow{
 					scanFn: func(dest ...any) error {
-						*dest[0].(*int64) = 42
-						*dest[1].(*string) = "email"
-						*dest[2].(*[]byte) = []byte(`{"to":"a@b.com"}`)
-						*dest[3].(*pgqueue.JobState) = pgqueue.JobStateRunning
-						*dest[4].(*time.Time) = now
-						*dest[5].(*int) = 1
-						*dest[6].(*int) = 3
-						*dest[7].(**string) = nil
-						*dest[8].(**string) = nil
-						*dest[9].(*time.Time) = now
-						*dest[10].(*time.Time) = now
+						*mustAs[*int64](t, dest[0]) = 42
+						*mustAs[*string](t, dest[1]) = "email"
+						*mustAs[*[]byte](t, dest[2]) = []byte(`{"to":"a@b.com"}`)
+						*mustAs[*pgqueue.JobState](t, dest[3]) = pgqueue.JobStateRunning
+						*mustAs[*time.Time](t, dest[4]) = now
+						*mustAs[*int](t, dest[5]) = 1
+						*mustAs[*int](t, dest[6]) = 3
+						*mustAs[**string](t, dest[7]) = nil
+						*mustAs[**string](t, dest[8]) = nil
+						*mustAs[*time.Time](t, dest[9]) = now
+						*mustAs[*time.Time](t, dest[10]) = now
 						return nil
 					},
 				}
@@ -109,7 +109,7 @@ func TestDequeueOne(t *testing.T) {
 		}
 	})
 
-	t.Run("no rows returns nil", func(t *testing.T) {
+	t.Run("no rows returns errNoJobs", func(t *testing.T) {
 		t.Parallel()
 
 		q := &stubQuerier{
@@ -126,8 +126,8 @@ func TestDequeueOne(t *testing.T) {
 		}
 
 		job, err := pgqueue.DequeueOne(t.Context(), q, "email")
-		if err != nil {
-			t.Fatalf("DequeueOne() error = %v", err)
+		if !errors.Is(err, pgqueue.ErrNoJobs) {
+			t.Fatalf("DequeueOne() error = %v, want %v", err, pgqueue.ErrNoJobs)
 		}
 		if job != nil {
 			t.Errorf("DequeueOne() = %v, want nil", job)
@@ -169,11 +169,11 @@ func TestCompleteJob(t *testing.T) {
 
 		exec := &stubExecutor{
 			execFn: func(_ context.Context, _ string, args ...any) (pgconn.CommandTag, error) {
-				state := args[0].(pgqueue.JobState)
+				state := mustAs[pgqueue.JobState](t, args[0])
 				if state != pgqueue.JobStateCompleted {
 					t.Errorf("state = %q, want %q", state, pgqueue.JobStateCompleted)
 				}
-				id := args[1].(int64)
+				id := mustAs[int64](t, args[1])
 				if id != 42 {
 					t.Errorf("id = %d, want 42", id)
 				}
@@ -214,11 +214,11 @@ func TestFailJob(t *testing.T) {
 
 		exec := &stubExecutor{
 			execFn: func(_ context.Context, _ string, args ...any) (pgconn.CommandTag, error) {
-				state := args[0].(pgqueue.JobState)
+				state := mustAs[pgqueue.JobState](t, args[0])
 				if state != pgqueue.JobStatePending {
 					t.Errorf("state = %q, want %q", state, pgqueue.JobStatePending)
 				}
-				lastError := args[2].(string)
+				lastError := mustAs[string](t, args[2])
 				if lastError != "temporary failure" {
 					t.Errorf("last_error = %q, want %q", lastError, "temporary failure")
 				}
@@ -242,11 +242,11 @@ func TestMarkDead(t *testing.T) {
 
 		exec := &stubExecutor{
 			execFn: func(_ context.Context, _ string, args ...any) (pgconn.CommandTag, error) {
-				state := args[0].(pgqueue.JobState)
+				state := mustAs[pgqueue.JobState](t, args[0])
 				if state != pgqueue.JobStateDead {
 					t.Errorf("state = %q, want %q", state, pgqueue.JobStateDead)
 				}
-				lastError := args[1].(string)
+				lastError := mustAs[string](t, args[1])
 				if lastError != "permanent failure" {
 					t.Errorf("last_error = %q, want %q", lastError, "permanent failure")
 				}

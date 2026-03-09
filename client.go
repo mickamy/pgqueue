@@ -38,7 +38,9 @@ func (c *Client) Enqueue(ctx context.Context, queue string, payload []byte, opts
 
 // EnqueueTx adds a new job within an existing transaction.
 // This enables the Outbox pattern — enqueue and business logic in the same transaction.
-func (c *Client) EnqueueTx(ctx context.Context, tx Querier, queue string, payload []byte, opts ...EnqueueOption) (*Job, error) {
+func (c *Client) EnqueueTx(
+	ctx context.Context, tx Querier, queue string, payload []byte, opts ...EnqueueOption,
+) (*Job, error) {
 	return enqueue(ctx, tx, queue, payload, opts...)
 }
 

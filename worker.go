@@ -13,6 +13,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+var (
+	errNoHandlers = errors.New("pgqueue: no handlers registered")
+	errNoJobs     = errors.New("pgqueue: no jobs available")
+)
+
 // HandlerFunc processes a job. Return nil on success, or an error to trigger a retry.
 type HandlerFunc func(ctx context.Context, job *Job) error
 
@@ -88,7 +93,7 @@ func (w *Worker) Handle(queue string, handler HandlerFunc) {
 // Start begins processing jobs and blocks until ctx is cancelled.
 func (w *Worker) Start(ctx context.Context) error {
 	if len(w.handlers) == 0 {
-		return fmt.Errorf("pgqueue: no handlers registered")
+		return errNoHandlers
 	}
 
 	queues := make([]string, 0, len(w.handlers))
@@ -116,16 +121,15 @@ func (w *Worker) Start(ctx context.Context) error {
 	for {
 		processed := false
 		for _, queue := range queues {
-			if ctx.Err() != nil {
-				return ctx.Err()
+			if err := ctx.Err(); err != nil {
+				return fmt.Errorf("pgqueue: %w", err)
 			}
 
 			job, deqErr := dequeueOne(ctx, w.pool, queue)
 			if deqErr != nil {
-				slog.ErrorContext(ctx, "pgqueue: dequeue error", "queue", queue, "error", deqErr)
-				continue
-			}
-			if job == nil {
+				if !errors.Is(deqErr, errNoJobs) {
+					slog.ErrorContext(ctx, "pgqueue: dequeue error", "queue", queue, "error", deqErr)
+				}
 				continue
 			}
 
@@ -133,16 +137,14 @@ func (w *Worker) Start(ctx context.Context) error {
 
 			select {
 			case <-ctx.Done():
-				return ctx.Err()
+				return fmt.Errorf("pgqueue: %w", ctx.Err())
 			case sem <- struct{}{}:
 			}
 
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				defer func() { <-sem }()
 				w.processJob(ctx, job)
-			}()
+			})
 		}
 
 		if processed {
@@ -153,8 +155,8 @@ func (w *Worker) Start(ctx context.Context) error {
 		_, _ = listenConn.Conn().WaitForNotification(waitCtx)
 		cancel()
 
-		if ctx.Err() != nil {
-			return ctx.Err()
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("pgqueue: %w", err)
 		}
 	}
 }
@@ -228,7 +230,7 @@ func dequeueOne(ctx context.Context, db Querier, queue string) (*Job, error) {
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil
+			return nil, errNoJobs
 		}
 		return nil, fmt.Errorf("pgqueue: dequeue: %w", err)
 	}

@@ -43,29 +43,17 @@ func newSuccessQuerier(t *testing.T) *stubQuerier {
 		queryRowFn: func(_ context.Context, _ string, args ...any) pgx.Row {
 			return &stubRow{
 				scanFn: func(dest ...any) error {
-					id := dest[0].(*int64)
-					queue := dest[1].(*string)
-					payload := dest[2].(*[]byte)
-					state := dest[3].(*pgqueue.JobState)
-					runAt := dest[4].(*time.Time)
-					attempts := dest[5].(*int)
-					maxRetries := dest[6].(*int)
-					uniqueKey := dest[7].(**string)
-					lastError := dest[8].(**string)
-					createdAt := dest[9].(*time.Time)
-					updatedAt := dest[10].(*time.Time)
-
-					*id = 1
-					*queue = args[0].(string)
-					*payload = args[1].([]byte)
-					*state = args[2].(pgqueue.JobState)
-					*runAt = args[3].(time.Time)
-					*attempts = 0
-					*maxRetries = args[4].(int)
-					*uniqueKey = args[5].(*string)
-					*lastError = nil
-					*createdAt = now
-					*updatedAt = now
+					*mustAs[*int64](t, dest[0]) = 1
+					*mustAs[*string](t, dest[1]) = mustAs[string](t, args[0])
+					*mustAs[*[]byte](t, dest[2]) = mustAs[[]byte](t, args[1])
+					*mustAs[*pgqueue.JobState](t, dest[3]) = mustAs[pgqueue.JobState](t, args[2])
+					*mustAs[*time.Time](t, dest[4]) = mustAs[time.Time](t, args[3])
+					*mustAs[*int](t, dest[5]) = 0
+					*mustAs[*int](t, dest[6]) = mustAs[int](t, args[4])
+					*mustAs[**string](t, dest[7]) = mustAs[*string](t, args[5])
+					*mustAs[**string](t, dest[8]) = nil
+					*mustAs[*time.Time](t, dest[9]) = now
+					*mustAs[*time.Time](t, dest[10]) = now
 					return nil
 				},
 			}

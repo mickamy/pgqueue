@@ -31,4 +31,5 @@ var (
 	MarkDead      = markDead
 	RetryDelay    = retryDelay
 	NotifyChannel = notifyChannel
+	ErrNoJobs     = errNoJobs
 )
