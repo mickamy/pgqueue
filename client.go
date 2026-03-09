@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const enqueueQuery = `
@@ -16,13 +18,7 @@ RETURNING id, queue, payload, state, run_at, attempts, max_retries, unique_key, 
 // Satisfied by *pgxpool.Pool, *pgx.Conn, and pgx.Tx.
 type Querier interface {
 	Executor
-	QueryRow(ctx context.Context, sql string, args ...any) Row
-}
-
-// Row is the minimal interface for scanning a single row.
-// Satisfied by pgx.Row and pgxpool.Row.
-type Row interface {
-	Scan(dest ...any) error
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
 // Client enqueues jobs into the queue.

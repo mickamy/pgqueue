@@ -29,6 +29,19 @@ CREATE INDEX IF NOT EXISTS idx_pgqueue_jobs_dequeue
 CREATE UNIQUE INDEX IF NOT EXISTS idx_pgqueue_jobs_unique_key
     ON pgqueue_jobs (queue, unique_key)
     WHERE unique_key IS NOT NULL AND state NOT IN ('completed', 'dead');
+
+CREATE OR REPLACE FUNCTION pgqueue_notify() RETURNS trigger AS $$
+BEGIN
+    PERFORM pg_notify('pgqueue_' || NEW.queue, NEW.id::text);
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS pgqueue_jobs_notify ON pgqueue_jobs;
+CREATE TRIGGER pgqueue_jobs_notify
+    AFTER INSERT ON pgqueue_jobs
+    FOR EACH ROW
+    EXECUTE FUNCTION pgqueue_notify();
 `
 
 // Executor is the minimal interface required to execute SQL statements.

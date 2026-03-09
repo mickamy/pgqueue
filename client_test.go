@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/mickamy/pgqueue"
@@ -21,14 +22,14 @@ func (s *stubRow) Scan(dest ...any) error {
 
 type stubQuerier struct {
 	execFn     func(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
-	queryRowFn func(ctx context.Context, sql string, args ...any) pgqueue.Row
+	queryRowFn func(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
 func (s *stubQuerier) Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error) {
 	return s.execFn(ctx, sql, arguments...)
 }
 
-func (s *stubQuerier) QueryRow(ctx context.Context, sql string, args ...any) pgqueue.Row {
+func (s *stubQuerier) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
 	return s.queryRowFn(ctx, sql, args...)
 }
 
@@ -39,7 +40,7 @@ func newSuccessQuerier(t *testing.T) *stubQuerier {
 		execFn: func(_ context.Context, _ string, _ ...any) (pgconn.CommandTag, error) {
 			return pgconn.NewCommandTag(""), nil
 		},
-		queryRowFn: func(_ context.Context, _ string, args ...any) pgqueue.Row {
+		queryRowFn: func(_ context.Context, _ string, args ...any) pgx.Row {
 			return &stubRow{
 				scanFn: func(dest ...any) error {
 					id := dest[0].(*int64)
@@ -142,7 +143,7 @@ func TestClientEnqueue(t *testing.T) {
 			execFn: func(_ context.Context, _ string, _ ...any) (pgconn.CommandTag, error) {
 				return pgconn.NewCommandTag(""), nil
 			},
-			queryRowFn: func(_ context.Context, _ string, _ ...any) pgqueue.Row {
+			queryRowFn: func(_ context.Context, _ string, _ ...any) pgx.Row {
 				return &stubRow{
 					scanFn: func(_ ...any) error {
 						return queryErr

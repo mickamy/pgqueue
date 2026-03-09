@@ -22,3 +22,13 @@ func ApplyEnqueueOptions(opts ...EnqueueOption) EnqueueParamsResult {
 		UniqueKey:  p.uniqueKey,
 	}
 }
+
+// Worker internals exported for testing.
+var (
+	DequeueOne    = dequeueOne
+	CompleteJob   = completeJob
+	FailJob       = failJob
+	MarkDead      = markDead
+	RetryDelay    = retryDelay
+	NotifyChannel = notifyChannel
+)
